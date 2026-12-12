@@ -76,6 +76,12 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px sol
     <p class="small" id="nextTip" style="margin:12px 0 0;color:#e8e5de"></p>
   </section>
 
+  <section class="card" id="songsCard">
+    <h3 style="font-size:20px">Mes morceaux</h3>
+    <p class="mute small" style="margin:4px 0 0">Dans la tonalité d’origine, avec les vrais accords, appris par couches.</p>
+    <div class="lessons" id="songList"></div>
+  </section>
+
   <section class="card" id="learn">
     <h3 style="font-size:20px">Apprendre la théorie</h3>
     <p class="mute small" style="margin:4px 0 0">De courtes leçons, à lire avant de pratiquer. Chacune débloque de nouvelles questions de révision.</p>
@@ -188,6 +194,8 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .les.done .num{background:var(--good);border-color:var(--good);color:#fff}
 .les.next{border-color:var(--red)}.les.next .num{background:var(--red);border-color:var(--red);color:#fff}
 .les .lt{display:flex;flex-direction:column;line-height:1.3}.les .lt span{font-size:13px;color:var(--mute)}
+.steps{margin:0;padding-left:22px;display:grid;gap:6px}.steps li{font-size:16px}
+.lesson .pill{font-size:14px}
 .linkish{background:none;border:0;padding:0;min-height:0;color:#fff;text-decoration:underline;font-weight:600}
 .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(560px,100%);margin-top:8px}
 .opt{min-height:58px;font-size:17px;font-weight:600;background:var(--card);padding:6px 10px;line-height:1.25}
@@ -241,11 +249,11 @@ const spPc=sp=>((NAT[sp.l]+sp.a)%12+12)%12;
 const parseSp=s=>({l:'CDEFGAB'.indexOf(s[0]),a:s[1]==='#'?1:s[1]==='b'?-1:0});
 function spell(r,semis,off){const pc=(spPc(r)+semis)%12,l=(r.l+off)%7;let a=((pc-NAT[l])%12+18)%12-6;return{l,a};}
 function midiSp(n,pref){const pc=n%12,i=NAT.indexOf(pc);if(i>=0)return{l:i,a:0};return pref<0?{l:NAT.indexOf((pc+1)%12),a:-1}:{l:NAT.indexOf(pc-1),a:1};}
-const Q={'':[[0,0],[4,2],[7,4]],m:[[0,0],[3,2],[7,4]],'7':[[0,0],[4,2],[7,4],[10,6]],maj7:[[0,0],[4,2],[7,4],[11,6]],m7:[[0,0],[3,2],[7,4],[10,6]],sus2:[[0,0],[2,1],[7,4]],sus4:[[0,0],[5,3],[7,4]],dim:[[0,0],[3,2],[6,4]]};
-const QFR={'':'majeur',m:'mineur','7':'septième',maj7:'septième majeure',m7:'mineur septième',sus2:'sus2',sus4:'sus4',dim:'diminué'};
-const QEN={'':'major',m:'minor','7':'seventh',maj7:'major seventh',m7:'minor seventh',sus2:'sus2',sus4:'sus4',dim:'diminished'};
-const QFORM={'':'Majeur = fondamentale, +4 demi-tons, +3 demi-tons',m:'Mineur = fondamentale, +3 demi-tons, +4 demi-tons','7':'Septième = accord majeur + 3 demi-tons au-dessus',maj7:'Septième majeure = accord majeur + 4 demi-tons au-dessus',m7:'Mineur 7 = accord mineur + 3 demi-tons au-dessus',sus2:'Sus2 = fondamentale, +2 demi-tons, +5 demi-tons',sus4:'Sus4 = fondamentale, +5 demi-tons, +2 demi-tons',dim:'Diminué = fondamentale, +3 demi-tons, +3 demi-tons'};
-function chord(sym){const m=sym.match(/^([A-G][#b]?)(.*)$/),root=parseSp(m[1]),q=m[2];const notes=Q[q].map(([s,o])=>spell(root,s,o));return{root,q,notes,semis:Q[q].map(x=>x[0]),pcs:new Set(notes.map(spPc)),label:LEN[root.l]+acc(root.a)+q,id:spPc(root)+q};}
+const Q={'':[[0,0],[4,2],[7,4]],m:[[0,0],[3,2],[7,4]],'7':[[0,0],[4,2],[7,4],[10,6]],maj7:[[0,0],[4,2],[7,4],[11,6]],m7:[[0,0],[3,2],[7,4],[10,6]],sus2:[[0,0],[2,1],[7,4]],sus4:[[0,0],[5,3],[7,4]],dim:[[0,0],[3,2],[6,4]],add9:[[0,0],[4,2],[7,4],[2,1]]};
+const QFR={'':'majeur',m:'mineur','7':'septième',maj7:'septième majeure',m7:'mineur septième',sus2:'sus2',sus4:'sus4',dim:'diminué',add9:'add9'};
+const QEN={'':'major',m:'minor','7':'seventh',maj7:'major seventh',m7:'minor seventh',sus2:'sus2',sus4:'sus4',dim:'diminished',add9:'add9'};
+const QFORM={'':'Majeur = fondamentale, +4 demi-tons, +3 demi-tons',m:'Mineur = fondamentale, +3 demi-tons, +4 demi-tons','7':'Septième = accord majeur + 3 demi-tons au-dessus',maj7:'Septième majeure = accord majeur + 4 demi-tons au-dessus',m7:'Mineur 7 = accord mineur + 3 demi-tons au-dessus',sus2:'Sus2 = fondamentale, +2 demi-tons, +5 demi-tons',sus4:'Sus4 = fondamentale, +5 demi-tons, +2 demi-tons',dim:'Diminué = fondamentale, +3 demi-tons, +3 demi-tons',add9:'Add9 = accord majeur + la 2ᵉ note de la gamme (Ré pour Do)'};
+function chord(sym){const[main,bs]=sym.split('/'),m=main.match(/^([A-G][#b]?)(.*)$/),root=parseSp(m[1]),q=m[2];const notes=Q[q].map(([s,o])=>spell(root,s,o)),pcs=new Set(notes.map(spPc));const bassSp=bs?parseSp(bs):null;if(bassSp)pcs.add(spPc(bassSp));return{root,q,notes,semis:Q[q].map(x=>x[0]),pcs,bassSp,bass:bassSp?spPc(bassSp):null,label:LEN[root.l]+acc(root.a)+q+(bassSp?'/'+LEN[bassSp.l]+acc(bassSp.a):''),id:spPc(root)+q};}
 const eqSet=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
 const nameSp=sp=>S.nota==='fr'?spName(sp,'fr'):S.nota==='en'?spName(sp,'en'):spName(sp,'fr')+' ('+spName(sp,'en')+')';
 const nameN=n=>nameSp(midiSp(n,1));
@@ -283,7 +291,7 @@ const KEYS={M:['C','G','F','D','A','Bb','E','Eb','Ab','Db','B','Gb'],m:['A','E',
 const progChords=(p,key)=>{const r=parseSp(key);return p.deg.map(d=>{const[s,o,q]=DEG[d],sp=spell(r,s,o);return LEN[sp.l]+(sp.a>0?'#':sp.a<0?'b':'')+q;});};
 
 /* ---------- State ---------- */
-const DEF={v:1,lv:{warm:1,chords:1,read:1},items:{},days:{},dur:30,nota:'both',tempo:60,rhythm:false,qdur:5,qz:{n:0,ok:0},lessons:{},mic:false};
+const DEF={v:1,lv:{warm:1,chords:1,read:1},items:{},days:{},dur:30,nota:'both',tempo:60,rhythm:false,qdur:5,qz:{n:0,ok:0},lessons:{},mic:false,st:{},songLast:null};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=load();
 function load(){try{const x=JSON.parse(localStorage.getItem('pupitre.v1'));if(x&&x.v===1)return Object.assign(clone(DEF),x);}catch(e){}return clone(DEF);}
@@ -475,44 +483,46 @@ function exRead(done){let k,it,t0,err,lock,last;
  wire(ex);return ex;}
 
 /* Enchaînements */
-function exProg(done){let k,p,key,chs,idx,loop,err,lock,last,wt,t0,raf,bars,hits,beatN,curBar;
- const LOOPS=2;
+function exProg(done,fx){let k,p,key,chs,idx,loop,err,lock,last,wt,t0,raf,bars,hits,beatN,curBar;
+ const LOOPS=2,N=()=>chs.length;
+ const T=()=>fx?(S.st[fx.id]||Math.max(50,Math.round(fx.bpm*.6/2)*2)):S.tempo,setT=v=>{if(fx)S.st[fx.id]=v;else S.tempo=v;},CAP=()=>fx?fx.bpm:160;
  const keyName=()=>{const sp=parseSp(key);return(S.nota==='en'?spName(sp,'en'):spName(sp,'fr'))+(p.m==='m'?' mineur':' majeur');};
- function render(){stage.innerHTML=`<div class="sub"><b>${esc(p.name)}</b> en ${esc(keyName())}</div><div class="small mute">${esc(p.tip)}</div>
-  <div class="cards" id="cards">${chs.map((c,i)=>`<div class="cc" data-i="${i}"><b>${esc(c.label)}</b><span>${esc(p.deg[i])}</span></div>`).join('')}</div>
+ function render(){const title=fx?`<b>${esc(fx.song)}</b> · ${esc(fx.name)}`:`<b>${esc(p.name)}</b> en ${esc(keyName())}`;
+  stage.innerHTML=`<div class="sub">${title}</div><div class="small mute">${esc(fx?fx.tip:p.tip)}</div>
+  <div class="cards" id="cards">${chs.map((c,i)=>`<div class="cc" data-i="${i}"><b>${esc(c.label)}</b><span>${esc((fx?fx.deg:p.deg)[i]||'')}</span></div>`).join('')}</div>
   <div class="beats" id="beats"></div><div class="fb" id="pfb" aria-live="polite"></div>
-  <div class="row"><button class="chip" id="mFree" aria-pressed="${!S.rhythm}">Libre</button><button class="chip" id="mRyt" aria-pressed="${S.rhythm}">En rythme · ${S.tempo} bpm</button><button class="ghost" id="hintBtn">Aide</button><button class="ghost" id="skipBtn">Passer</button></div>`;
+  <div class="row"><button class="chip" id="mFree" aria-pressed="${!S.rhythm}">Libre</button><button class="chip" id="mRyt" aria-pressed="${S.rhythm}">En rythme · ${T()} bpm${fx?' (objectif '+fx.bpm+')':''}</button><button class="ghost" id="hintBtn">Aide</button><button class="ghost" id="skipBtn">${fx?'Recommencer':'Passer'}</button></div>`;
   $('#mFree').onclick=()=>{S.rhythm=false;save();ex.restart();};$('#mRyt').onclick=()=>{S.rhythm=true;save();ex.restart();};wire(ex);}
  const fb=(t,c='')=>{const f=$('#pfb');if(f){f.textContent=t;f.className='fb '+c;}};
  function cards(){document.querySelectorAll('.cc').forEach((el,i)=>{el.classList.toggle('now',i===idx);});}
  const matches=i=>eqSet(new Set([...held].map(n=>n%12)),chs[i].pcs);
  function freeCheck(){clearTimeout(wt);if(lock)return;if(matches(idx)){const el=document.querySelector(`.cc[data-i="${idx}"]`);el.classList.add('ok');idx++;
-   if(idx>=4){loop++;if(loop>=LOOPS){lock=true;const ms=(performance.now()-t0)/(4*LOOPS);fb(err?'Terminé. Recommence pour enchaîner sans erreur.':'Parfait, enchaîné sans erreur !','good');setTimeout(()=>done(k,!err&&ms<THR.prog,ms),900);return;}
+   if(idx>=N()){loop++;if(loop>=LOOPS){lock=true;const ms=(performance.now()-t0)/(N()*LOOPS);fb(err?'Terminé. Recommence pour enchaîner sans erreur.':'Parfait, enchaîné sans erreur !','good');setTimeout(()=>done(k,!err&&ms<THR.prog,ms),900);return;}
     idx=0;setTimeout(()=>{if(!lock)document.querySelectorAll('.cc').forEach(e=>e.classList.remove('ok','miss'));},250);fb('Encore une fois !');}
    cards();return;}
   if(held.size>=3)wt=setTimeout(()=>{if(lock||held.size<3||matches(idx))return;err=true;const el=document.querySelector(`.cc[data-i="${idx}"]`);el&&el.classList.add('miss');fb('Ce n’est pas '+chs[idx].label,'bad');setTimeout(()=>el&&el.classList.remove('miss'),500);},500);}
- function rhythmRun(){ensureAudio();const bd=60/S.tempo,start=clock()+.25;bars=4*LOOPS;hits=new Array(bars).fill(false);beatN=-1;curBar=-1;
+ function rhythmRun(){ensureAudio();const bd=60/T(),start=clock()+.25;bars=N()*LOOPS;hits=new Array(bars).fill(false);beatN=-1;curBar=-1;
   for(let b=0;b<4+bars*4;b++)click(start+b*bd,b%4===0);
   $('#beats').innerHTML='<i></i><i></i><i></i><i></i>';fb('Prépare-toi : 4 temps de décompte…');
   const tick=()=>{const b=Math.floor((clock()-start)/bd);if(b!==beatN&&b>=0){beatN=b;document.querySelectorAll('#beats i').forEach((e,i)=>e.classList.toggle('on',i===b%4));
-    const bar=Math.floor((b-4)/4);if(b>=4&&bar!==curBar){if(curBar>=0)endBar(curBar);curBar=bar;if(bar>=bars){return finishRhythm();}idx=bar%4;cards();fb(bar===0?'C’est parti !':'');if(matches(idx))hit();}}
+    const bar=Math.floor((b-4)/4);if(b>=4&&bar!==curBar){if(curBar>=0)endBar(curBar);curBar=bar;if(bar>=bars){return finishRhythm();}idx=bar%N();cards();fb(bar===0?'C’est parti !':'');if(matches(idx))hit();}}
    raf=requestAnimationFrame(tick);};raf=requestAnimationFrame(tick);}
  function hit(){if(curBar<0||curBar>=bars||hits[curBar])return;hits[curBar]=true;const el=document.querySelector(`.cc[data-i="${idx}"]`);el&&el.classList.add('ok');}
- function endBar(b){const el=document.querySelector(`.cc[data-i="${b%4}"]`);if(!hits[b]&&el)el.classList.add('miss');setTimeout(()=>el&&el.classList.remove('ok','miss'),500);}
- function finishRhythm(){cancelAnimationFrame(raf);lock=true;const n=hits.filter(Boolean).length,rate=n/bars;let msg=`${n} mesures justes sur ${bars}.`;
-  if(rate===1&&S.tempo<160){S.tempo+=4;msg+=` Tempo suivant : ${S.tempo} bpm.`;}else if(rate<.75&&S.tempo>40){S.tempo-=4;msg+=` On ralentit à ${S.tempo} bpm.`;}save();
+ function endBar(b){const el=document.querySelector(`.cc[data-i="${b%N()}"]`);if(!hits[b]&&el)el.classList.add('miss');setTimeout(()=>el&&el.classList.remove('ok','miss'),500);}
+ function finishRhythm(){cancelAnimationFrame(raf);lock=true;const n=hits.filter(Boolean).length,rate=n/bars;let msg=`${n} mesures justes sur ${bars}.`,t=T();
+  if(rate===1&&t<CAP()){setT(Math.min(CAP(),t+4));msg+=` Tempo suivant : ${T()} bpm.`;if(fx&&T()>=fx.bpm)msg+=' Tu es au tempo du morceau !';}else if(rate<.75&&t>40){setT(t-4);msg+=` On ralentit à ${T()} bpm.`;}save();
   fb(msg,rate>=.875?'good':'bad');setTimeout(()=>done(k,rate>=.875,THR.prog-1),1400);}
- const ex={next(){cancelAnimationFrame(raf);stopClicks();lock=false;err=false;idx=0;loop=0;curBar=-1;const pl=progPool();k=pick(pl,[],last,THR.prog);last=k;const[,pid,kk]=k.split(':');p=PROGS.find(x=>x.id===pid);key=kk;chs=progChords(p,key).map(chord);
+ const ex={next(){cancelAnimationFrame(raf);stopClicks();lock=false;err=false;idx=0;loop=0;curBar=-1;
+   if(fx){k=fx.k;chs=fx.chords.map(chord);}else{const pl=progPool();k=pick(pl,[],last,THR.prog);last=k;const[,pid,kk]=k.split(':');p=PROGS.find(x=>x.id===pid);key=kk;chs=progChords(p,key).map(chord);}
    render();cards();kb.clear();t0=performance.now();if(S.rhythm)rhythmRun();else fb('Joue le premier accord quand tu veux.');},
   restart(){ex.next();},
   on(){if(S.rhythm){if(!lock&&curBar>=0&&curBar<bars&&matches(idx))hit();}else freeCheck();},
   off(){if(!S.rhythm)freeCheck();},
-  hint(){err=true;const c=chs[idx]||chs[0];kb.clear();const n0=60+spPc(c.root);kb.ensure(n0,n0+11);c.semis.forEach(s=>kb.mark(n0+s,'hint'));fb(c.label+' = '+c.notes.map(sp=>nameSp(sp)).join(' – '));},
-  skip(){if(lock)return;lock=true;cancelAnimationFrame(raf);stopClicks();done(k,false,THR.prog*2);},
-  expect(){return chs?chs[Math.min(idx,3)].pcs:null;},
+  hint(){err=true;const c=chs[idx]||chs[0];kb.clear();const n0=60+spPc(c.root);kb.ensure(n0-12,n0+14);if(c.bass!=null)kb.mark(48+c.bass,'hint');c.semis.forEach(s=>kb.mark(n0+s,'hint'));fb(c.label+' = '+c.notes.map(sp=>nameSp(sp)).join(' – ')+(c.bassSp?' · basse '+nameSp(c.bassSp):''));},
+  skip(){if(lock)return;lock=true;cancelAnimationFrame(raf);stopClicks();if(fx){ex.next();return;}done(k,false,THR.prog*2);},
+  expect(){return chs?chs[Math.min(idx,chs.length-1)].pcs:null;},
   stop(){cancelAnimationFrame(raf);stopClicks();clearTimeout(wt);}};
  return ex;}
-
 
 /* Révision sans piano */
 const MAJ=[0,2,4,5,7,9,11],MIN=[0,2,3,5,7,8,10],DEGM=['I','ii','iii','IV','V','vi'],DEGm=['i','III','iv','v','VI','VII'];
@@ -690,6 +700,56 @@ function lessonCheck(L,i,score,onExit){if(i>=L.check.length){if(!S.lessons)S.les
 stage.addEventListener('click',e=>{const b=e.target.closest('[data-play]');if(b){ensureAudio();playNotes(b.dataset.play.split(',').map(Number));}});
 function lessonFromHome(id){SES=null;$('#ex').hidden=false;$('#home').hidden=true;$('#home2').hidden=true;document.body.style.overflow='hidden';showLesson(id,closeEx);}
 
+/* ---------- Mes morceaux ---------- */
+const SONGS=[
+ {id:'gfy',title:'Gotta Find You',artist:'Joe Jonas · Camp Rock (2008)',key:'B',mode:'M',bpm:82,
+  secret:'Presque tout le morceau tourne sur quatre accords : IV – I – V – vi (E – B – F♯ – G♯m). C’est la même famille que la boucle pop de l’app, simplement dans un autre ordre et en Si majeur.',
+  form:'Intro · Couplet 1 · Refrain · Couplet 2 · Refrain · Pont · Refrain · Fin',
+  secs:[{name:'Intro et refrain (boucle principale)',base:['E','B','F#','G#m'],rich:['Eadd9','B','F#','G#m'],deg:['IV','I','V','vi'],tip:'La boucle du morceau. En couche 2, E devient Eadd9 : ajoute un Fa♯ à l’accord de Mi, c’est la couleur du piano de l’enregistrement.'},
+   {name:'Fin de phrase',base:['E','B','G#m','F#'],rich:['Eadd9','B','G#m','F#'],deg:['IV','I','vi','V'],tip:'La variante qui termine les phrases et relance vers la suite.'},
+   {name:'Montée du couplet',base:['F#','E','B','G#m','F#','E','F#'],deg:['V','IV','I','vi','V','IV','V'],tip:'La montée qui prépare le refrain : elle finit sur F♯ (V), qui donne envie de repartir sur la boucle.'},
+   {name:'Pont',base:['G#m','F#','E','B','G#m','F#','E','F#','G#m'],deg:['vi','V','IV','I','vi','V','IV','V','vi'],tip:'Le pont commence sur l’accord mineur (G♯m) : c’est le moment plus sombre avant le dernier refrain.'}],
+  sheet:{label:'Partition « Piano/Vocal/Guitar » sur Musicnotes',url:'https://www.musicnotes.com/sheetmusic/gotta-find-you/39885',note:'Prends la version Piano/Vocal/Guitar, pas « Easy Piano ». Vérifie qu’elle est en Si majeur (5 dièses) ; sinon, utilise la transposition du site.'},
+  src:'Tonalité et tempo : Karaoke Version (Si, 82 bpm). Accords : grilles guitare sans capodastre, recoupées avec les versions capo 4.'},
+ {id:'hia',title:'Here I Am',artist:'Renee Sandstrom · Camp Rock (2008)',key:'Eb',mode:'M',bpm:72,
+  secret:'Couplets sur I – IV – vi – IV, refrain sur I – V – vi – IV. Le secret du refrain : la basse descend Mi♭ → Ré → Do → La♭, grâce à l’accord B♭/D (Si♭ avec Ré à la basse).',
+  form:'Intro · Couplet 1 · Pré-refrain · Refrain · Post-refrain · Couplet 2 · Pré-refrain · Refrain · Pont · Refrain final',
+  secs:[{name:'Intro et couplets',base:['Eb','Ab','Cm','Ab'],deg:['I','IV','vi','IV'],tip:'Calme, une ballade à 72 bpm : laisse sonner chaque accord.'},
+   {name:'Pré-refrain et pont',base:['Fm','Ab','Fm','Ab'],rich:['Fm','Abmaj7','Fm','Abmaj7'],deg:['ii','IV','ii','IV'],tip:'La tension monte avant le refrain. En couche 2, A♭ devient A♭maj7 (ajoute un Sol).'},
+   {name:'Refrain et post-refrain',base:['Eb','Bb','Cm','Ab'],rich:['Eb','Bb/D','Cm','Ab'],deg:['I','V','vi','IV'],tip:'En couche 2, joue B♭/D : main gauche sur Ré, main droite Si♭ – Ré – Fa. Écoute la basse descendre.'}],
+  sheet:{label:'Partitions Camp Rock sur Musicnotes',url:'https://www.musicnotes.com/shows/camp-rock',note:'Choisis « Here I Am – Piano/Vocal/Guitar ». Elle est publiée en Fa majeur : transpose-la en Mi♭ sur le site pour coller à l’enregistrement.'},
+  src:'Tonalité et tempo : Karaoke Version (Mi♭, 71,5 bpm). Accords : grille en Mi♭ recoupée avec une 2ᵉ source (A♭maj7).'},
+ {id:'disf',title:'Disfruto',artist:'Carla Morrison · Déjenme llorar (2012)',key:'C#',mode:'m',bpm:91,
+  secret:'Une seule boucle de quatre accords pendant toute la chanson : iv – i – v – VII (F♯m – C♯m – G♯m – B). Tout l’art est dans la douceur du jeu et dans la voix.',
+  form:'Intro (×2) · Couplet · Refrain · Couplet · Refrain · Fin (la boucle continue)',
+  secs:[{name:'La boucle (tout le morceau)',base:['F#m','C#m','G#m','B'],deg:['iv','i','v','VII'],tip:'Dans l’enregistrement, la guitare joue en arpèges. Une fois la boucle sûre, joue la basse à la main gauche et les trois notes de l’accord une par une à la main droite.'}],
+  sheet:{label:'Arrangement piano et voix (niveau intermédiaire)',url:'https://blog.musicroom.com/en/product/disfruto-23174327.html',note:'Cet arrangement vise à reproduire la voix et l’accompagnement de l’original. Vérifie qu’il est en Do♯ mineur (4 dièses).'},
+  src:'Tonalité et tempo : Karaoke Version (C♯m, 91 bpm). Accords : grilles LaCuerda sans capodastre, recoupées avec une version ukulélé.'}
+];
+const keyFr=s=>{const sp=parseSp(s.key);return`${spName(sp,'fr')} ${s.mode==='m'?'mineur':'majeur'} (${spName(sp,'en')}${s.mode==='m'?'m':''})`;};
+const songLayer=id=>(S.sl&&S.sl[id])||1;
+function songFx(id,i){const s=SONGS.find(x=>x.id===id),sec=s.secs[i],L=songLayer(id),rich=L===2&&sec.rich;
+ return{k:`s:${id}:${i}:${rich?2:1}`,id,song:s.title,name:sec.name+(rich?' · vrais accords':''),tip:sec.tip,chords:rich?sec.rich:sec.base,deg:sec.deg,bpm:s.bpm};}
+function startSong(id,i){ensureAudio();if(S.mic&&!MIC.on)micStart();S.songLast={id,i};save();SES={free:true,song:id,blocks:[{sk:'prog',fx:songFx(id,i),min:0,tries:0,ok:0,ms:0,ups:[]}],i:-1};
+ $('#exTime').hidden=false;$('#pauseBtn').hidden=false;openEx();clearInterval(timer);timer=setInterval(tickTimer,1000);nextBlock();}
+function showSong(id){const s=SONGS.find(x=>x.id===id),L=songLayer(id);SES=null;stopEx();$('#ex').classList.add('nokb');$('#exTime').hidden=true;$('#pauseBtn').hidden=true;
+ $('#ex').hidden=false;$('#home').hidden=true;$('#home2').hidden=true;document.body.style.overflow='hidden';
+ $('#exName').textContent=s.title;$('#exStep').textContent=s.artist;
+ const all=[...new Set(s.secs.flatMap(x=>L===2&&x.rich?x.rich:x.base))];
+ stage.innerHTML=`<article class="lesson"><h2>${esc(s.title)}</h2><p class="mute" style="margin-top:-8px">${esc(s.artist)}</p>
+  <div class="chips" style="margin:0"><span class="pill">Tonalité : ${esc(keyFr(s))}</span><span class="pill">Tempo : ${s.bpm} bpm</span></div>
+  <p class="tip">${esc(s.secret)}</p>
+  <p class="small mute">Structure : ${esc(s.form)}</p>
+  <div class="seg" role="group" aria-label="Couche"><button class="chip" data-layer="1" aria-pressed="${L===1}">Couche 1 : accords de base</button>${s.secs.some(x=>x.rich)?`<button class="chip" data-layer="2" aria-pressed="${L===2}">Couche 2 : vrais accords</button>`:''}</div>
+  <p class="small">Accords utilisés : <b>${all.map(x=>esc(chord(x).label)).join(' · ')}</b></p>
+  <div class="lessons">${s.secs.map((x,i)=>{const it=S.items[`s:${id}:${i}:${L===2&&x.rich?2:1}`];return`<button class="les${it&&it.e>=.75?' done':''}" data-sec="${i}"><span class="num">${it&&it.e>=.75?'✓':i+1}</span><span class="lt"><b>${esc(x.name)}</b><span>${(L===2&&x.rich?x.rich:x.base).map(c=>esc(chord(c).label)).join(' – ')}</span></span></button>`;}).join('')}</div>
+  <h3 style="font-size:20px;margin-top:6px">Comment le travailler</h3>
+  <ol class="steps"><li>Chaque section en mode <b>Libre</b>, jusqu’à l’enchaîner sans erreur.</li><li>Puis <b>En rythme</b> : l’app part de ${Math.max(50,Math.round(s.bpm*.6/2)*2)} bpm et accélère jusqu’à ${s.bpm} bpm, le tempo du morceau.</li><li>Main gauche sur la basse (la note qui donne son nom à l’accord), main droite sur l’accord.</li><li>Passe à la couche 2${s.secs.some(x=>x.rich)?' (les vrais accords)':' (les arpèges)'}.</li><li>Ajoute la mélodie avec la partition, puis joue avec l’enregistrement, et enfin chante dessus.</li></ol>
+  <p><a href="${esc(s.sheet.url)}" target="_blank" rel="noopener">${esc(s.sheet.label)}</a><br><span class="small mute">${esc(s.sheet.note)}</span></p>
+  <p class="small mute">${esc(s.src)} Vérifie toujours à l’oreille en jouant par-dessus l’enregistrement.</p></article>`;stage.scrollTop=0;
+ stage.querySelector('[role=group]').onclick=e=>{const b=e.target.closest('[data-layer]');if(!b)return;if(!S.sl)S.sl={};S.sl[id]=+b.dataset.layer;save();showSong(id);};
+ stage.querySelector('.lessons').onclick=e=>{const b=e.target.closest('[data-sec]');if(b)startSong(id,+b.dataset.sec);};}
+
 const MAKE={warm:exWarm,chords:exChords,read:exRead,prog:exProg,quiz:exQuiz};
 
 /* ---------- Session runner ---------- */
@@ -705,10 +765,12 @@ function tickTimer(){if(!SES||paused||SES.review)return;const b=SES.blocks[SES.i
  S.days[today()]=(S.days[today()]||0)+1;if(S.days[today()]%10===0)save();
  if(SES.free){b.el=(b.el||0)+1;$('#exTime').textContent=fmt(b.el);}else{b.left--;$('#exTime').textContent=fmt(b.left);if(b.left<=0)SES.timeUp=true;}}
 function nextBlock(){stopEx();SES.i++;SES.timeUp=false;if(SES.i>=SES.blocks.length)return finish();const b=SES.blocks[SES.i],B=BLK[b.sk];
- $('#exName').textContent=B.name;$('#exStep').textContent=SES.free?'Entraînement libre':SES.quiz?`${String(b.min).replace('.',',')} min, sans piano`:`Étape ${SES.i+1} sur ${SES.blocks.length} · ${String(b.min).replace('.',',')} min`;$('#exTime').textContent=SES.free?'0:00':fmt(b.min*60);
+ $('#exName').textContent=b.fx?b.fx.song:B.name;$('#exStep').textContent=SES.free?'Entraînement libre':SES.quiz?`${String(b.min).replace('.',',')} min, sans piano`:`Étape ${SES.i+1} sur ${SES.blocks.length} · ${String(b.min).replace('.',',')} min`;$('#exTime').textContent=SES.free?'0:00':fmt(b.min*60);
  const lvTxt=b.sk==='quiz'?'Les questions suivent tes niveaux au piano.':b.sk==='prog'?`${progPool().length} enchaînements disponibles avec tes accords`:`Niveau ${S.lv[b.sk]} : ${SK[b.sk].levels[S.lv[b.sk]-1].name}`;
+ if(b.fx){stage.innerHTML=`<div class="intro"><h2>${esc(b.fx.name)}</h2><p class="cards" style="margin:0">${b.fx.chords.map(c=>`<span class="cc"><b>${esc(chord(c).label)}</b></span>`).join('')}</p><p>${esc(b.fx.tip)}</p><p class="small mute">Joue la suite deux fois sans t’arrêter. Ensuite, passe « En rythme ».</p><button class="go" id="goBtn" style="min-width:200px">C’est parti</button></div>`;$('#goBtn').onclick=()=>{ensureAudio();b.left=0;EX=MAKE[b.sk](onDone,b.fx);EX.next();};return;}
  const ml=missing(b.sk),mL=ml&&LESSONS[LID(ml)];
  stage.innerHTML=`<div class="intro"><h2>${esc(B.name)}</h2><p>${esc(B.what)}</p><p class="small mute">${esc(B.why)}</p><p class="small"><b>${esc(lvTxt)}</b></p>${mL?`<p class="tip small" style="text-align:left">Tu n’as pas encore lu la leçon « ${esc(mL.title)} » (${mL.min} min). Lis-la d’abord pour ne pas jouer au hasard.</p>`:''}<div class="row">${mL?'<button class="go" id="lesBtn">Lire la leçon</button><button id="goBtn">Commencer quand même</button>':'<button class="go" id="goBtn" style="min-width:200px">C’est parti</button>'}</div></div>`;
+ if(b.sk==='prog'&&S.songLast&&!SES.free){const sl=S.songLast,so=SONGS.find(x=>x.id===sl.id);if(so&&so.secs[sl.i]){const r=stage.querySelector('.intro .row');r.insertAdjacentHTML('beforeend',`<button id="songAlt">Plutôt mon morceau : ${esc(so.title)}</button>`);$('#songAlt').onclick=()=>{b.fx=songFx(sl.id,sl.i);SES.i--;nextBlock();};}}
  if(mL)$('#lesBtn').onclick=()=>showLesson(ml,()=>{$('#exTime').hidden=false;$('#pauseBtn').hidden=false;$('#ex').classList.toggle('nokb',!!SES.quiz);SES.i--;nextBlock();});
  $('#goBtn').onclick=()=>{ensureAudio();b.left=b.min*60;EX=MAKE[b.sk](onDone);EX.next();};}
 function onDone(k,ok,ms){if(!SES)return;const b=SES.blocks[SES.i];rec(k,ok,ms);b.tries++;if(ok)b.ok++;b.ms+=ms;
@@ -721,7 +783,7 @@ function finish(){stopEx();clearInterval(timer);timer=null;save();const rows=SES
  const ups=SES.blocks.flatMap(b=>b.ups);
  stage.innerHTML=`<div class="intro"><h2>Séance terminée</h2><table class="sum"><thead><tr><th>Étape</th><th>Essais</th><th>Sans faute</th></tr></thead><tbody>${rows}</tbody></table>${ups.length?`<p><b>Débloqué : ${ups.map(esc).join(', ')}</b></p>`:''}<p class="small mute">Reviens demain : c’est la régularité qui fait progresser, plus que la durée.</p><button class="go" id="endBtn" style="min-width:200px">Terminer</button></div>`;
  $('#endBtn').onclick=closeEx;}
-$('#quitBtn').onclick=()=>{if(SES&&!SES.free&&SES.i<SES.blocks.length&&stage.querySelector('#endBtn')==null){stage.innerHTML=`<div class="intro"><h2>Arrêter la séance ?</h2><p class="mute">Tes progrès sont déjà enregistrés.</p><div class="row"><button class="go" id="qY">Arrêter</button><button id="qN">Continuer</button></div></div>`;stopEx();$('#qY').onclick=closeEx;$('#qN').onclick=()=>{SES.i--;nextBlock();};}else closeEx();};
+$('#quitBtn').onclick=()=>{if(SES&&SES.song){const id=SES.song;closeEx();return showSong(id);}if(SES&&!SES.free&&SES.i<SES.blocks.length&&stage.querySelector('#endBtn')==null){stage.innerHTML=`<div class="intro"><h2>Arrêter la séance ?</h2><p class="mute">Tes progrès sont déjà enregistrés.</p><div class="row"><button class="go" id="qY">Arrêter</button><button id="qN">Continuer</button></div></div>`;stopEx();$('#qY').onclick=closeEx;$('#qN').onclick=()=>{SES.i--;nextBlock();};}else closeEx();};
 $('#pauseBtn').onclick=()=>{paused=true;$('#pauseCover').hidden=false;if(EX&&EX.stop&&S.rhythm&&SES.blocks[SES.i].sk==='prog'){EX.stop();}};
 $('#resumeBtn').onclick=()=>{paused=false;$('#pauseCover').hidden=true;if(EX&&SES.blocks[SES.i].sk==='prog'&&S.rhythm)EX.next();};
 
@@ -732,6 +794,7 @@ function weekMin(){let s=0;const d=new Date();for(let i=0;i<7;i++){const k=d.get
 function renderHome(){
  $('#durs').innerHTML=[15,20,30,45,60].map(m=>`<button class="chip" data-m="${m}" aria-pressed="${S.dur===m}">${m} min</button>`).join('');
  $('#plan').innerHTML=planSession(S.dur).map(b=>`<li><b>${esc(BLK[b.sk].name)}</b><span>${String(b.min).replace('.',',')} min</span></li>`).join('');
+ $('#songList').innerHTML=SONGS.map(s=>`<button class="les" data-song="${s.id}"><span class="num">♪</span><span class="lt"><b>${esc(s.title)}</b><span>${esc(s.artist)} · ${esc(keyFr(s))} · ${s.bpm} bpm</span></span></button>`).join('');
  const nx=nextLesson();$('#lessonList').innerHTML=LESSONS.map((l,i)=>`<button class="les${done_(l.id)?' done':''}${nx&&nx.id===l.id?' next':''}" data-l="${l.id}"><span class="num">${done_(l.id)?'✓':i+1}</span><span class="lt"><b>${esc(l.title)}</b><span>${nx&&nx.id===l.id?'À lire ensuite · ':''}${l.min} min</span></span></button>`).join('');
  $('#nextTip').innerHTML=nx?`Conseillé avant ta séance : <button class="linkish" data-l="${nx.id}">leçon « ${esc(nx.title)} »</button>`:'';
  $('#qdurs').innerHTML=[3,5,10,15].map(m=>`<button class="chip" data-q="${m}" aria-pressed="${S.qdur===m}">${m} min</button>`).join('');
@@ -747,6 +810,7 @@ $('#nota').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.nota=
 $('#free').onclick=e=>{const b=e.target.closest('[data-s]');if(b)startSession(b.dataset.s);};
 $('#startBtn').onclick=()=>startSession(null);
 $('#quizBtn').onclick=startQuiz;
+$('#songList').onclick=e=>{const b=e.target.closest('[data-song]');if(b)showSong(b.dataset.song);};
 $('#lessonList').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonFromHome(b.dataset.l);};
 $('#nextTip').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonFromHome(b.dataset.l);};
 $('#qdurs').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;S.qdur=+b.dataset.q;save();renderHome();};
