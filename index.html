@@ -339,7 +339,8 @@ const progChords=(p,key)=>{const r=parseSp(key);return p.deg.map(d=>{const[s,o,q
 const DEF={v:1,lv:{warm:1,fing:1,chords:1,read:1},items:{},days:{},dur:30,nota:'both',tempo:60,rhythm:false,qdur:5,qz:{n:0,ok:0},lessons:{},mic:false,st:{},songLast:null,ft:60,fRhythm:false,fHide:false};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=load();
-function load(){try{const x=JSON.parse(localStorage.getItem('pupitre.v1'));if(x&&x.v===1)return Object.assign(clone(DEF),x);}catch(e){}return clone(DEF);}
+function merge(x){const o=Object.assign(clone(DEF),x);o.lv=Object.assign(clone(DEF.lv),x.lv||{});['items','days','lessons','st','qz'].forEach(k=>{if(!o[k]||typeof o[k]!=='object')o[k]=clone(DEF[k]);});return o;}
+function load(){try{const x=JSON.parse(localStorage.getItem('pupitre.v1'));if(x&&x.v===1)return merge(x);}catch(e){}return clone(DEF);}
 function save(){try{localStorage.setItem('pupitre.v1',JSON.stringify(S));}catch(e){}}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const THR={warm:2500,fing:1500,chords:4000,read:3500,prog:2500,quiz:6000};
@@ -900,9 +901,9 @@ let tt;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clea
 function streak(){let n=0;const d=new Date();if(!(S.days[today()]>=60))d.setDate(d.getDate()-1);for(;;){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');if((S.days[k]||0)>=60){n++;d.setDate(d.getDate()-1);}else break;}return n;}
 function weekMin(){let s=0;const d=new Date();for(let i=0;i<7;i++){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');s+=S.days[k]||0;d.setDate(d.getDate()-1);}return Math.round(s/60);}
 function renderHome(){
+ Object.keys(SK).forEach(k=>{S.lv[k]=Math.min(SK[k].levels.length,Math.max(1,+S.lv[k]||1));});if(S.ft==null)S.ft=60;
  $('#durs').innerHTML=[15,20,30,45,60].map(m=>`<button class="chip" data-m="${m}" aria-pressed="${S.dur===m}">${m} min</button>`).join('');
  $('#plan').innerHTML=planSession(S.dur).map(b=>`<li><b>${esc(BLK[b.sk].name)}</b><span>${String(b.min).replace('.',',')} min</span></li>`).join('');
- S.lv.fing=S.lv.fing||1;if(S.ft==null)S.ft=60;
  $('#songList').innerHTML=SONGS.map(s=>`<button class="les" data-song="${s.id}"><span class="num">♪</span><span class="lt"><b>${esc(s.title)}</b><span>${esc(s.artist)} · ${esc(keyFr(s))} · ${s.bpm} bpm</span></span></button>`).join('');
  const nx=nextLesson();$('#lessonList').innerHTML=LESSONS.map((l,i)=>`<button class="les${done_(l.id)?' done':''}${nx&&nx.id===l.id?' next':''}" data-l="${l.id}"><span class="num">${done_(l.id)?'✓':i+1}</span><span class="lt"><b>${esc(l.title)}</b><span>${nx&&nx.id===l.id?'À lire ensuite · ':''}${l.min} min</span></span></button>`).join('');
  $('#nextTip').innerHTML=nx?`Conseillé avant ta séance : <button class="linkish" data-l="${nx.id}">leçon « ${esc(nx.title)} »</button>`:'';
@@ -924,7 +925,7 @@ $('#lessonList').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonFro
 $('#nextTip').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonFromHome(b.dataset.l);};
 $('#qdurs').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;S.qdur=+b.dataset.q;save();renderHome();};
 $('#copyBtn').onclick=()=>{const v=$('#exportBox').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>$('#saveMsg').textContent='Code copié.',()=>{$('#exportBox').select();$('#saveMsg').textContent='Sélectionné : copie-le à la main.';});};
-$('#importBtn').onclick=()=>{try{const x=JSON.parse(decodeURIComponent(escape(atob($('#importBox').value.trim()))));if(x.v!==1)throw 0;S=Object.assign(clone(DEF),x);save();renderHome();$('#saveMsg').textContent='Progrès restaurés.';}catch(e){$('#saveMsg').textContent='Ce code ne marche pas. Vérifie qu’il est complet.';}};
+$('#importBtn').onclick=()=>{try{const x=JSON.parse(decodeURIComponent(escape(atob($('#importBox').value.trim()))));if(x.v!==1)throw 0;S=merge(x);save();renderHome();$('#saveMsg').textContent='Progrès restaurés.';}catch(e){$('#saveMsg').textContent='Ce code ne marche pas. Vérifie qu’il est complet.';}};
 let rs=0;$('#resetBtn').onclick=()=>{if(!rs){rs=1;$('#resetBtn').textContent='Appuie encore pour confirmer';setTimeout(()=>{rs=0;$('#resetBtn').textContent='Tout remettre à zéro';},3000);return;}S=clone(DEF);save();renderHome();rs=0;$('#resetBtn').textContent='Tout remettre à zéro';$('#saveMsg').textContent='Tout est remis à zéro.';};
 renderHome();initMidi();
 }
