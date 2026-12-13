@@ -68,7 +68,8 @@ button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px sol
 
   <section class="card hero">
     <h2>Séance du jour</h2>
-    <p class="mute small" style="margin:6px 0 0">Les quatre compétences à chaque séance. Celle qui est en retard reçoit un peu plus de temps.</p>
+    <p class="mute small" style="margin:6px 0 0">Tout mélanger : chaque compétence a son temps, celle en retard un peu plus. Ou choisis un seul thème pour toute la séance.</p>
+    <div class="chips" id="themes" style="margin-bottom:0"></div>
     <div class="chips" id="durs"></div>
     <ul class="plan" id="plan"></ul>
     <button class="go" id="startBtn">Commencer la séance</button>
@@ -121,7 +122,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <div id="home2" style="max-width:760px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 60px max(16px,env(safe-area-inset-left))">
   <section class="card">
     <h3 style="font-size:20px">Entraînement libre</h3>
-    <p class="mute small" style="margin:4px 0 0">Un seul exercice, sans minuteur.</p>
+    <p class="mute small" style="margin:4px 0 0">Choisis un thème, puis un niveau ou un exercice précis. Sans minuteur.</p>
     <div class="grid" id="free"></div>
   </section>
   <section class="card">
@@ -190,6 +191,7 @@ details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 .sfig{width:100%;max-width:520px;max-height:none;display:block;margin:0 auto;color:var(--ink)}
 .lessons{display:grid;gap:8px;margin-top:12px}
 .les{display:flex;align-items:center;gap:12px;text-align:left;padding:8px 12px;min-height:54px;background:var(--bg)}
+.les[disabled]{opacity:.45}
 .les .num{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;border:1px solid var(--line)}
 .les.done .num{background:var(--good);border-color:var(--good);color:#fff}
 .les.next{border-color:var(--red)}.les.next .num{background:var(--red);border-color:var(--red);color:#fff}
@@ -336,7 +338,7 @@ const KEYS={M:['C','G','F','D','A','Bb','E','Eb','Ab','Db','B','Gb'],m:['A','E',
 const progChords=(p,key)=>{const r=parseSp(key);return p.deg.map(d=>{const[s,o,q]=DEG[d],sp=spell(r,s,o);return LEN[sp.l]+(sp.a>0?'#':sp.a<0?'b':'')+q;});};
 
 /* ---------- State ---------- */
-const DEF={v:1,lv:{warm:1,fing:1,chords:1,read:1},items:{},days:{},dur:30,nota:'both',tempo:60,rhythm:false,qdur:5,qz:{n:0,ok:0},lessons:{},mic:false,st:{},songLast:null,ft:60,fRhythm:false,fHide:false};
+const DEF={v:1,lv:{warm:1,fing:1,chords:1,read:1},items:{},days:{},dur:30,nota:'both',tempo:60,rhythm:false,qdur:5,qz:{n:0,ok:0},lessons:{},mic:false,st:{},songLast:null,ft:60,fRhythm:false,fHide:false,theme:'all',chHand:'alt',chInv:false};
 const clone=o=>JSON.parse(JSON.stringify(o));
 let S=load();
 function merge(x){const o=Object.assign(clone(DEF),x);o.lv=Object.assign(clone(DEF.lv),x.lv||{});['items','days','lessons','st','qz'].forEach(k=>{if(!o[k]||typeof o[k]!=='object')o[k]=clone(DEF[k]);});return o;}
@@ -355,7 +357,8 @@ const SK={
  chords:{title:'Accords',levels:CH_LV.map((l,i)=>({name:CH_NAME[i],keys:l.map(x=>'c:'+x)}))},
  read:{title:'Lecture',levels:RD_LV.map(L=>({name:L.name,keys:L.items.map(it=>'r:'+it.k)}))}
 };
-const pool=sk=>SK[sk].levels.slice(0,S.lv[sk]).flatMap(l=>l.keys);
+let FOCUS=null;
+const pool=sk=>FOCUS&&FOCUS.sk===sk?FOCUS.keys:SK[sk].levels.slice(0,S.lv[sk]).flatMap(l=>l.keys);
 const newest=sk=>SK[sk].levels[S.lv[sk]-1].keys;
 function unlockedIds(){return new Set(CH_LV.slice(0,S.lv.chords).flat().map(s=>chord(s).id));}
 function progPool(){const u=unlockedIds(),r=[];for(const p of PROGS)for(const k of KEYS[p.m])if(progChords(p,k).every(s=>u.has(chord(s).id)))r.push('p:'+p.id+':'+k);return r;}
@@ -366,13 +369,13 @@ function checkLevel(sk){const L=SK[sk].levels,lv=S.lv[sk];if(lv>=L.length)return
 const BLK={
  fing:{name:'Doigtés',what:'Une suite de notes, avec le numéro du doigt à utiliser sur chaque carte. La zone en couleur sur le clavier te montre où poser la main.',why:'De bons doigtés dès le début rendent tout le reste naturel, et t’éviteront d’être bloqué plus tard.'},
  warm:{name:'Échauffement · repérage',what:'Une note s’affiche, en français ou en anglais. Joue-la le plus vite possible, dans n’importe quelle octave.',why:'Connaître le clavier par cœur, dans les deux langues, pour te débrouiller avec n’importe quelle partition ou grille d’accords.'},
- chords:{name:'Accords',what:'Un accord s’affiche. Joue ses notes ensemble, dans l’ordre que tu veux. « Aide » te montre les notes et la règle.',why:'Avec les accords, tu peux accompagner presque n’importe quelle chanson.'},
+ chords:{name:'Accords',what:'Un accord s’affiche, avec la main à utiliser et les doigts. Par défaut, les mains alternent : une fois la droite, une fois la gauche. « Aide » te montre où jouer.',why:'Avec les accords, tu peux accompagner presque n’importe quelle chanson.'},
  read:{name:'Lecture de notes',what:'Une note s’affiche sur la portée. Joue exactement cette touche : l’octave compte.',why:'Lire les notes t’ouvre le classique et toutes les partitions.'},
  quiz:{name:'Révision sans piano',what:'Réponds aux questions en touchant la bonne réponse. Elles mélangent lecture, notes des accords, gammes, traduction des notes et oreille.',why:'Cinq minutes par-ci par-là, ça ancre la théorie : au piano, tu n’as plus qu’à jouer.'},
  prog:{name:'Enchaînements',what:'Joue les 4 accords dans l’ordre, deux fois de suite. En mode « En rythme », change d’accord à chaque mesure, avec le métronome.',why:'Passer d’un accord à l’autre sans t’arrêter, c’est ce qui te fera jouer de vraies chansons.'}
 };
 const ORDER=['warm','fing','chords','read','prog'],BASE={warm:.08,fing:.18,chords:.27,read:.25,prog:.22};
-function planSession(min){const f={};ORDER.forEach(s=>f[s]=skillFrac(s));const avg=ORDER.reduce((a,s)=>a+f[s],0)/4;
+function planSession(min){if(S.theme&&S.theme!=='all'&&ORDER.includes(S.theme))return[{sk:S.theme,min}];const f={};ORDER.forEach(s=>f[s]=skillFrac(s));const avg=ORDER.reduce((a,s)=>a+f[s],0)/ORDER.length;
  const w={};let t=0;ORDER.forEach(s=>{w[s]=BASE[s]*Math.max(.75,Math.min(1.35,1+1.2*(avg-f[s])));t+=w[s];});
  return ORDER.map(s=>({sk:s,min:Math.max(1.5,Math.round(min*w[s]/t*2)/2)}));}
 
@@ -424,7 +427,7 @@ function micSet(ns){const nw=new Set(ns);[...MIC.held].forEach(n=>{if(!nw.has(n)
 function micShow(t){const now=performance.now();if(now-MIC.lastShow<120)return;MIC.lastShow=now;const e=$('#midiTest');if(e){e.textContent=t;e.className='small ok';}}
 function micTick(){if(!MIC.on||!ctx)return;const an=MIC.an,td=MIC.td;an.getFloatTimeDomainData(td);
  const n=2048,start=td.length-n;let s=0;for(let i=start;i<td.length;i++)s+=td[i]*td[i];const rms=Math.sqrt(s/n);
- MIC.floor=rms<MIC.floor?rms:Math.min(MIC.floor*1.003,.05);const gate=Math.max(.004,MIC.floor*3.5);
+ MIC.floor=rms<MIC.floor?rms:Math.min(MIC.floor*1.003,.05);const gate=Math.max(.003,MIC.floor*3);
  const now=performance.now(),onset=rms>gate&&rms>MIC.prev*1.7;MIC.prev=MIC.prev*.6+rms*.4;
  if(rms<gate*.8){if(MIC.held.size)micSet([]);MIC.stab.c=0;return;}
  const exp=EX&&EX.expect?EX.expect():null,ek=exp?[...exp].join(','):'';
@@ -432,7 +435,7 @@ function micTick(){if(!MIC.on||!ctx)return;const an=MIC.an,td=MIC.td;an.getFloat
  if(onset){micSet([]);MIC.onsetT=now;MIC.stab.c=0;MIC.wait=false;}
  if(now-MIC.onsetT<45)return;
  if(!exp||exp.size<2){const sr=ctx.sampleRate,step=sr>30000?2:1,m=Math.floor(4096/step),buf=new Float32Array(m);for(let i=0;i<m;i++)buf[i]=td[td.length-4096+i*step];
-  const p=micPitch(buf,sr/step);if(!p||p.clarity<.8||p.f<40||p.f>2200){MIC.stab.c=0;return;}
+  const p=micPitch(buf,sr/step);if(!p||p.clarity<.75||p.f<40||p.f>2200){MIC.stab.c=0;return;}
   const midi=Math.round(69+12*Math.log2(p.f/440));const key='n'+midi;MIC.stab.c=MIC.stab.key===key?MIC.stab.c+1:1;MIC.stab.key=key;
   if(MIC.stab.c>=2&&!MIC.held.has(midi)){micSet([midi]);micShow('Micro : j’entends '+nameN(midi));}return;}
  if(MIC.wait)return;
@@ -493,18 +496,44 @@ function exWarm(done){let k,cur,t0,err,lock,last;const ui=mountPrompt();
  wire(ex);return ex;}
 
 /* Accords */
-function exChords(done){let k,cur,t0,err,lock,last,wt;const ui=mountPrompt();
+const ZONE={D:[60,83],G:[36,59]};
+const FING={D:[[1,3,5],[1,2,5],[1,3,5]],G:[[5,3,1],[5,3,1],[5,2,1]]},FING4={D:[1,2,3,5],G:[5,3,2,1]};
+const INVN=['position fondamentale','1er renversement','2e renversement'];
+function voicing(c,hand,inv){const base=(hand==='G'?48:60)+spPc(c.root);let ns=c.semis.map(s=>base+s).sort((a,b)=>a-b);for(let i=0;i<inv;i++){ns.push(ns.shift()+12);}
+ const z=ZONE[hand];while(ns[ns.length-1]>z[1])ns=ns.map(n=>n-12);while(ns[0]<z[0])ns=ns.map(n=>n+12);return ns;}
+function exChords(done){let k,cur,t0,err,lock,last,wt,hand='D',inv=0,flip=false;const ui=mountPrompt('<div class="small mute" id="chHow" style="max-width:600px"></div>');
  const notesTxt=c=>c.notes.map(sp=>spName(sp,S.nota==='en'?'en':'fr')).join(' – ')+(S.nota==='both'?'  ('+c.notes.map(sp=>spName(sp,'en')).join(' – ')+')':'');
+ const tri=()=>cur.notes.length===3;
+ const bassPc=()=>(spPc(cur.root)+cur.semis[inv])%12;
+ const fingTxt=h=>tri()?FING[h][inv].join('-'):FING4[h].join('-');
+ function setup(){const sh=S.chHand||'alt';hand=sh==='alt'?(flip=!flip,flip?'G':'D'):sh==='G'?'G':sh==='bass'?'bass':'D';inv=S.chInv&&tri()?Math.floor(Math.random()*3):0;
+  kb.zone.clear();const zs=hand==='bass'?[ZONE.G,ZONE.D]:[ZONE[hand]];zs.forEach(z=>{for(let n=z[0];n<=z[1];n++)kb.zone.add(n);});
+  const lo=Math.min(...zs.map(z=>z[0])),hi=Math.max(...zs.map(z=>z[1]));kb.ensure(hand==='G'?36:hand==='bass'?48:60,hand==='G'?59:71);kb.paint();
+  const bn=spName(midiSp(bassPc(),1),'fr');
+  $('#chHow').innerHTML=hand==='bass'?`<b>Main gauche</b> : la fondamentale seule, sous le Do du milieu (doigt 5). <b>Main droite</b> : l’accord, au-dessus (doigts ${fingTxt('D')}).`
+   :`<b>${hand==='G'?'Main gauche':'Main droite'}</b>, ${hand==='G'?'sous le':'à partir du'} Do du milieu · ${tri()?INVN[inv]+(inv?` (${esc(bn)} en bas)`:''):'position fondamentale'} · doigts <b>${fingTxt(hand)}</b>${MIC.on?'<br>Au micro, l’app vérifie les notes mais pas la main ni l’ordre.':''}`;}
+ function placeErr(){if(MIC.on)return'';const ns=[...held].sort((a,b)=>a-b);
+  if(hand==='bass'){const L=ns.filter(n=>n<60),R=ns.filter(n=>n>=60);if(!L.length)return'Il manque la basse à la main gauche, sous le Do du milieu.';
+   if(L.some(n=>n%12!==spPc(cur.root)))return'Main gauche : seulement la fondamentale ('+spName(cur.root,'fr')+').';
+   if(!eqSet(new Set(R.map(n=>n%12)),cur.pcs))return'Main droite : l’accord complet, au-dessus du Do du milieu.';return'';}
+  const z=ZONE[hand];if(ns.some(n=>n<z[0]||n>z[1]))return`Bon accord, mais joue-le à la ${hand==='G'?'main gauche, sous le':'main droite, à partir du'} Do du milieu.`;
+  if(inv&&ns[0]%12!==bassPc())return`Bon accord, mais pour le ${INVN[inv]}, c’est ${spName(midiSp(bassPc(),1),'fr')} qui doit être en bas.`;
+  if(!inv&&tri()&&S.chInv&&ns[0]%12!==spPc(cur.root))return`Bon accord, mais en position fondamentale, c’est ${spName(cur.root,'fr')} qui doit être en bas.`;return'';}
  function check(){clearTimeout(wt);if(lock)return;const pcs=new Set([...held].map(n=>n%12));
-  if(eqSet(pcs,cur.pcs)){lock=true;const ms=performance.now()-t0;held.forEach(n=>kb.mark(n,'good'));ui.fb('Oui ! '+cur.label+' = '+notesTxt(cur),'good');setTimeout(()=>done(k,!err&&ms<THR.chords+1500,ms),700);return;}
+  if(eqSet(pcs,cur.pcs)&&held.size>=cur.notes.length){const pe=placeErr();
+   if(pe){wt=setTimeout(()=>{if(lock)return;const p2=new Set([...held].map(n=>n%12));if(!eqSet(p2,cur.pcs))return;const pe2=placeErr();if(!pe2)return check();err=true;ui.fb(pe2,'bad');},350);return;}
+   lock=true;const ms=performance.now()-t0;held.forEach(n=>kb.mark(n,'good'));ui.fb('Oui ! '+cur.label+' = '+notesTxt(cur),'good');setTimeout(()=>done(k,!err&&ms<THR.chords+1500,ms),700);return;}
   if(held.size>=cur.notes.length)wt=setTimeout(()=>{if(lock)return;const p2=new Set([...held].map(n=>n%12));if(held.size<cur.notes.length||eqSet(p2,cur.pcs))return;err=true;
    const bad=[...held].filter(n=>!cur.pcs.has(n%12));bad.forEach(n=>kb.flash(n,'bad'));
    const bn=[...new Set(bad.map(n=>nameN(n)))];ui.fb(bad.length?'Presque : '+bn.join(', ')+(bn.length>1?' ne sont pas dans ':' n’est pas dans ')+cur.label:'Il manque une note','bad');},450);}
+ function opts(){const r=stage.querySelector('.row');if(!r||$('#chOpts'))return;r.insertAdjacentHTML('afterend',`<div class="row" id="chOpts">${[['alt','Mains alternées'],['D','Main droite'],['G','Main gauche'],['bass','Basse + accord']].map(([v,l])=>`<button class="chip" data-h="${v}" aria-pressed="${(S.chHand||'alt')===v}">${l}</button>`).join('')}<button class="chip" id="chInv" aria-pressed="${!!S.chInv}">Renversements</button></div>`);
+  $('#chOpts').onclick=e=>{const b=e.target.closest('[data-h]');if(b){S.chHand=b.dataset.h;}else if(e.target.closest('#chInv')){S.chInv=!S.chInv;}else return;save();$('#chOpts').remove();opts();ex.next();};}
  const ex={next(){lock=false;err=false;k=pick(pool('chords'),newest('chords'),last,THR.chords);last=k;cur=chord(k.slice(2));
-   ui.big.textContent=cur.label;ui.sub.textContent=S.nota==='en'?spName(cur.root,'en')+' '+QEN[cur.q]:spName(cur.root,'fr')+' '+QFR[cur.q];ui.fb('');kb.clear();t0=performance.now();},
+   ui.big.textContent=cur.label;ui.sub.textContent=S.nota==='en'?spName(cur.root,'en')+' '+QEN[cur.q]:spName(cur.root,'fr')+' '+QFR[cur.q];ui.fb('');kb.clear();setup();opts();t0=performance.now();},
   on:check,off:check,expect(){return cur?cur.pcs:null;},
-  hint(){err=true;kb.clear();const n0=60+spPc(cur.root);kb.ensure(n0,n0+cur.semis[cur.semis.length-1]);cur.semis.forEach(s=>kb.mark(n0+s,'hint'));ui.fb(notesTxt(cur)+' · '+QFORM[cur.q]);},
-  skip(){if(lock)return;lock=true;done(k,false,THR.chords*2);}};
+  hint(){err=true;kb.clear();const h=hand==='bass'?'D':hand,ns=voicing(cur,h,inv);if(hand==='bass')kb.mark(36+spPc(cur.root)+(spPc(cur.root)<0?12:0)+12,'hint');kb.ensure(Math.min(...ns)-(hand==='bass'?12:0),Math.max(...ns));ns.forEach(n=>kb.mark(n,'hint'));ui.fb(notesTxt(cur)+' · doigts '+fingTxt(h)+' · '+QFORM[cur.q]);},
+  skip(){if(lock)return;lock=true;done(k,false,THR.chords*2);},
+  stop(){kb.zone.clear();kb.paint();}};
  wire(ex);return ex;}
 
 /* Lecture */
@@ -865,7 +894,20 @@ const MAKE={fing:exFing,warm:exWarm,chords:exChords,read:exRead,prog:exProg,quiz
 let SES=null,timer=null,paused=false;
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
 function openEx(){$('#ex').classList.toggle('nokb',!!(SES&&SES.quiz));$('#ex').hidden=false;$('#home').hidden=true;$('#home2').hidden=true;document.body.style.overflow='hidden';kb.build();}
-function closeEx(){$('#exTime').hidden=false;$('#pauseBtn').hidden=false;stopEx();clearInterval(timer);timer=null;SES=null;paused=false;$('#pauseCover').hidden=true;$('#ex').hidden=true;$('#home').hidden=false;$('#home2').hidden=false;document.body.style.overflow='';renderHome();}
+
+function showPicker(sk){SES=null;stopEx();FOCUS=null;$('#ex').classList.add('nokb');$('#exTime').hidden=true;$('#pauseBtn').hidden=true;$('#ex').hidden=false;$('#home').hidden=true;$('#home2').hidden=true;document.body.style.overflow='hidden';
+ const T={warm:'Repérage',fing:'Doigtés',chords:'Accords',read:'Lecture'}[sk];$('#exName').textContent=T;$('#exStep').textContent='Entraînement libre';
+ const lv=S.lv[sk],L=SK[sk].levels;let h=`<article class="lesson"><h2>${esc(T)}</h2><p class="mute" style="margin-top:-8px">Tout le thème, un niveau, ou un exercice précis.</p><div class="lessons"><button class="les next" data-all="1"><span class="num">★</span><span class="lt"><b>Tout ce que j’ai débloqué</b><span>L’app choisit, et insiste sur ce que tu rates</span></span></button></div>`;
+ L.forEach((l,i)=>{const open=true,ahead=i>=lv;const m=l.keys.filter(k=>mastered(k,THR[sk])).length;
+  h+=`<h3 style="font-size:18px;margin-top:8px">Niveau ${i+1} · ${esc(l.name)}${ahead?' <span class="small mute">(en avance sur ton niveau)</span>':''}</h3><div class="lessons">`;
+  if(sk==='fing')h+=l.keys.map(k=>{const e=FEX[k];return`<button class="les${mastered(k,THR.fing)?' done':''}" data-k="${k}" ${open?'':'disabled'}><span class="num">${mastered(k,THR.fing)?'✓':{D:'D',G:'G','2':'D+G'}[e.h]}</span><span class="lt"><b>${esc(e.t)}</b><span>${e.st.length} notes</span></span></button>`;}).join('');
+  else h+=`<button class="les" data-lv="${i}" ${open?'':'disabled'}><span class="num">${i+1}</span><span class="lt"><b>Tout le niveau ${i+1}</b><span>${m}/${l.keys.length} maîtrisés</span></span></button>`;
+  h+='</div>';});
+ stage.innerHTML=h+'</article>';stage.scrollTop=0;
+ stage.querySelector('.lesson').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.all)FOCUS=null;else if(b.dataset.k)FOCUS={sk,keys:[b.dataset.k]};else if(b.dataset.lv)FOCUS={sk,keys:L[+b.dataset.lv].keys};else return;
+  const f=FOCUS;$('#exTime').hidden=false;$('#pauseBtn').hidden=false;startSession(sk);FOCUS=f;};}
+function closeEx(){FOCUS=null;$('#exTime').hidden=false;$('#pauseBtn').hidden=false;stopEx();clearInterval(timer);timer=null;SES=null;paused=false;$('#pauseCover').hidden=true;$('#ex').hidden=true;$('#home').hidden=false;$('#home2').hidden=false;document.body.style.overflow='';renderHome();}
 function stopEx(){if(EX&&EX.stop)EX.stop();EX=null;kb.clear();}
 function startQuiz(){ensureAudio();SES={quiz:true,blocks:[{sk:'quiz',min:S.qdur,tries:0,ok:0,ms:0,ups:[]}],i:-1};openEx();timer=setInterval(tickTimer,1000);nextBlock();}
 function startSession(free){ensureAudio();if(S.mic&&!MIC.on)micStart();SES=free?{free:true,blocks:[{sk:free,min:0,tries:0,ok:0,ms:0,ups:[]}],i:-1}:{blocks:planSession(S.dur).map(b=>({...b,tries:0,ok:0,ms:0,ups:[]})),i:-1};
@@ -902,6 +944,7 @@ function streak(){let n=0;const d=new Date();if(!(S.days[today()]>=60))d.setDate
 function weekMin(){let s=0;const d=new Date();for(let i=0;i<7;i++){const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');s+=S.days[k]||0;d.setDate(d.getDate()-1);}return Math.round(s/60);}
 function renderHome(){
  Object.keys(SK).forEach(k=>{S.lv[k]=Math.min(SK[k].levels.length,Math.max(1,+S.lv[k]||1));});if(S.ft==null)S.ft=60;
+ $('#themes').innerHTML=[['all','Tout mélanger'],...ORDER.map(s=>[s,{warm:'Repérage',fing:'Doigtés',chords:'Accords',read:'Lecture',prog:'Enchaînements'}[s]])].map(([v,l])=>`<button class="chip" data-t="${v}" aria-pressed="${(S.theme||'all')===v}">${l}</button>`).join('');
  $('#durs').innerHTML=[15,20,30,45,60].map(m=>`<button class="chip" data-m="${m}" aria-pressed="${S.dur===m}">${m} min</button>`).join('');
  $('#plan').innerHTML=planSession(S.dur).map(b=>`<li><b>${esc(BLK[b.sk].name)}</b><span>${String(b.min).replace('.',',')} min</span></li>`).join('');
  $('#songList').innerHTML=SONGS.map(s=>`<button class="les" data-song="${s.id}"><span class="num">♪</span><span class="lt"><b>${esc(s.title)}</b><span>${esc(s.artist)} · ${esc(keyFr(s))} · ${s.bpm} bpm</span></span></button>`).join('');
@@ -915,10 +958,11 @@ function renderHome(){
   return`<div class="lvrow"><div class="h"><b>${esc(s==='prog'?'Enchaînements':SK[s].title)}</b><span>${esc(sub)}</span></div><div class="bar"><i style="width:${Math.round(f*100)}%"></i></div></div>`;}).join('');
  $('#nota').innerHTML=[['both','Les deux (Do · C)'],['fr','Français (Do Ré Mi)'],['en','Anglais (C D E)']].map(([v,l])=>`<button class="chip" data-v="${v}" aria-pressed="${S.nota===v}">${l}</button>`).join('');
  try{$('#exportBox').value=btoa(unescape(encodeURIComponent(JSON.stringify(S))));}catch(e){}}
+$('#themes').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;S.theme=b.dataset.t;save();renderHome();};
 $('#durs').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;S.dur=+b.dataset.m;save();renderHome();};
 $('#nota').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;S.nota=b.dataset.v;save();renderHome();};
-$('#free').onclick=e=>{const b=e.target.closest('[data-s]');if(b)startSession(b.dataset.s);};
-$('#startBtn').onclick=()=>startSession(null);
+$('#free').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;if(SK[b.dataset.s])showPicker(b.dataset.s);else{FOCUS=null;startSession(b.dataset.s);}};
+$('#startBtn').onclick=()=>{FOCUS=null;startSession(null);};
 $('#quizBtn').onclick=startQuiz;
 $('#songList').onclick=e=>{const b=e.target.closest('[data-song]');if(b)showSong(b.dataset.song);};
 $('#lessonList').onclick=e=>{const b=e.target.closest('[data-l]');if(b)lessonFromHome(b.dataset.l);};
